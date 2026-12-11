@@ -101,28 +101,66 @@ def extract_clean_maker(target_text: str) -> str:
             return MAKER_ALIAS_MAP[alias]
     return ""
 
+STORE_1 = "競り1（1号店・送料別）"
+STORE_3 = "競り3（3号店・送料込み）"
+STORE_4 = "競り4（4号店・送料込み）"
+
+STORE_CONFIG = {
+    STORE_1: {
+        "is_shipping_included": False,
+        "seller_id": "FJ5NeS99SC8HDJ1PhPKRoqDWW62UG",
+        "guarantee_url": "https://store.shopping.yahoo.co.jp/solltd/solpage01.html",
+        "banner_prefix": "1-",
+        "header_bgcolor": "#302833",
+        "label_bgcolor": "#FFF4D6",
+        "remove_bordercolor": True,
+    },
+    STORE_3: {
+        "is_shipping_included": True,
+        "seller_id": "CYWC2j57DBqjcNEscUthj1EQCzRbG",
+        "guarantee_url": "https://store.shopping.yahoo.co.jp/solltd3/solpage01.html",
+        "banner_prefix": "",
+        "header_bgcolor": "#B40000",
+        "label_bgcolor": "#FFF4D6",
+        "remove_bordercolor": False,
+    },
+    STORE_4: {
+        "is_shipping_included": True,
+        "seller_id": "dB8iQzJmtyaCDc2KFcm7BTqBCzTX",
+        "guarantee_url": "https://store.shopping.yahoo.co.jp/solltd4/solpage01.html",
+        "banner_prefix": "4-1-",
+        "header_bgcolor": "#024675",
+        "label_bgcolor": "#8cb3ce",
+        "remove_bordercolor": True,
+    },
+}
+
+def get_store_config(store_type: str) -> dict:
+    """店舗種別に対応する設定辞書を返す。"""
+    return STORE_CONFIG.get(store_type, STORE_CONFIG[STORE_1])
+
 def build_base_html(html_template: str, store_type: str, add1: str, is_clickpost_row: bool) -> str:
     """店舗種別と商品条件に応じてテーブル装飾・バナー・追加画像・純正品番を反映したベースHTMLを組み立てる。"""
     html = html_template
-    is_store3 = (store_type == "競り3（3号店・送料込み）")
+    cfg = get_store_config(store_type)
 
-    if not is_store3:
+    if cfg["remove_bordercolor"]:
         html = html.replace(
             'BORDER="1" WIDTH="100%" CELLPADDING="8" CELLSPACING="0" BORDERCOLOR="#D4AF37"',
             'BORDER="1" WIDTH="100%" CELLPADDING="8" CELLSPACING="0"',
         )
-        html = html.replace('BGCOLOR="#B40000"', 'BGCOLOR="#302833"')
+    if cfg["header_bgcolor"] != "#B40000":
+        html = html.replace('BGCOLOR="#B40000"', f'BGCOLOR="{cfg["header_bgcolor"]}"')
+    if cfg["label_bgcolor"] != "#FFF4D6":
+        html = html.replace('BGCOLOR="#FFF4D6"', f'BGCOLOR="{cfg["label_bgcolor"]}"')
 
     add1_lower = add1.lower()
     is_14day = any(kw in add1_lower for kw in ("14週間", "14日", "１４日", "14day"))
     is_incompatible = is_14day or ("parts010.gif" in add1_lower) or ("supplies" in add1_lower)
 
-    if is_store3:
-        banner1 = "14day.jpg" if is_14day else "6month.jpg"
-        banner2 = "tekigou2.jpg" if is_incompatible else "tekigou.jpg"
-    else:
-        banner1 = "1-14day.jpg" if is_14day else "1-6month.jpg"
-        banner2 = "1-tekigou2.jpg" if is_incompatible else "1-tekigou.jpg"
+    prefix = cfg["banner_prefix"]
+    banner1 = f"{prefix}{'14day.jpg' if is_14day else '6month.jpg'}"
+    banner2 = f"{prefix}{'tekigou2.jpg' if is_incompatible else 'tekigou.jpg'}"
 
     html = html.replace(
         '<CENTER><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/6month.jpg">',
@@ -165,13 +203,15 @@ def build_base_html(html_template: str, store_type: str, add1: str, is_clickpost
 
 def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料別）", image_settings: dict = None) -> tuple[pd.DataFrame, int]:
     result_df = df.copy()
+    store_cfg = get_store_config(store_type)
+    is_shipping_included = store_cfg["is_shipping_included"]
     
     price_col = pd.to_numeric(result_df.get('price', pd.Series([0]*len(result_df))), errors='coerce').fillna(0)
     ship_weight_col = pd.to_numeric(result_df.get('ship-weight', pd.Series([0]*len(result_df))), errors='coerce').fillna(0)
     postage_set_col = pd.to_numeric(result_df.get('postage-set', pd.Series([0]*len(result_df))), errors='coerce').fillna(0)
     name_col = result_df.get('name', pd.Series(['']*len(result_df))).astype(str)
     
-    if store_type == "競り3（3号店・送料込み）":
+    if is_shipping_included:
         name_col = name_col.str.replace(r'送料(?:185|240)円[\s ]*', '', regex=True)
     else:
         name_col = name_col.str.replace(r'送料185円[\s ]*', '', regex=True)
@@ -191,7 +231,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
     result_df['カテゴリ'] = result_df.get('auc-category', '')
     result_df['ストア内商品検索用キーワード'] = result_df.get('auc-store-keyword', '')
 
-    if store_type == "競り3（3号店・送料込み）":
+    if is_shipping_included:
         def calculate_shipping(weight):
             if weight == 0: return 770
             elif weight == 100: return 1100
@@ -247,7 +287,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 out_row = row.copy()
                 p_str = str(p_code) if pd.notna(p_code) else ''
                 
-                if store_type == "競り3（3号店・送料込み）":
+                if is_shipping_included:
                     suf = out_row.get('suffix', '')
                     base_code = f"{p_str}{suf}"
                     L = len(base_code)
@@ -315,10 +355,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                     else:
                         extracted_detail = ""
                         
-                if store_type == "競り3（3号店・送料込み）":
-                    seller_id = "CYWC2j57DBqjcNEscUthj1EQCzRbG"
-                else:
-                    seller_id = "FJ5NeS99SC8HDJ1PhPKRoqDWW62UG"
+                seller_id = store_cfg["seller_id"]
                     
                 search_link_block = f'<A HREF="https://auctions.yahoo.co.jp/seller/{seller_id}?p={clean_maker}&b=1&n=50&select=23" TARGET="new">その他{clean_maker}対応パーツはこちら</A><BR><BR><A HREF="https://auctions.yahoo.co.jp/seller/{seller_id}?b=1&is_postage_mode=1&n=50&select=23" TARGET="new">【当店ストアページ】</A>より、お探しの車種や純正品番からも検索いただけます！<BR><BR> <BR>'
                 
@@ -346,10 +383,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 html = html.replace('【適合車種】', html_cars)
                 html = re.sub(r"(?i)(?:<\s*br\s*[^>]*>\s*){4}", "<BR><BR>", html)
                 
-                if store_type == "競り3（3号店・送料込み）":
-                    guarantee_url = "https://store.shopping.yahoo.co.jp/solltd3/solpage01.html"
-                else:
-                    guarantee_url = "https://store.shopping.yahoo.co.jp/solltd/solpage01.html"
+                guarantee_url = store_cfg["guarantee_url"]
                 html = html + f"<B>●保証について</B><BR>保証内容はご購入頂いた商品のみとなります。<BR>当社では初期不良、商品保証期間で対応が異なります。<BR><B><A HREF={guarantee_url} TARGET=new>コチラ</A></B>をご一読ください。 <BR> <BR>"
                 
                 html = html.replace('\n', '').replace('\r', '')
@@ -401,7 +435,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 out_row['商品保存先フォルダパス'] = '新規作成中'
                 out_row['配送グループ'] = 1
                 if is_clickpost_row:
-                    if store_type == "競り3（3号店・送料込み）":
+                    if is_shipping_included:
                         out_row['配送グループ'] = 3
                     else:
                         out_row['配送グループ'] = 6
@@ -530,7 +564,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 
                 p_str = str(p_code) if pd.notna(p_code) else ''
                 
-                if store_type == "競り3（3号店・送料込み）":
+                if is_shipping_included:
                     suf = out_row.get('suffix', '')
                     base_code = f"{p_str}{suf}"
                     L = len(base_code)
@@ -644,10 +678,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                     else:
                         extracted_detail = ""
                         
-                if store_type == "競り3（3号店・送料込み）":
-                    seller_id = "CYWC2j57DBqjcNEscUthj1EQCzRbG"
-                else:
-                    seller_id = "FJ5NeS99SC8HDJ1PhPKRoqDWW62UG"
+                seller_id = store_cfg["seller_id"]
                     
                 search_link_block = f'<A HREF="https://auctions.yahoo.co.jp/seller/{seller_id}?p={clean_maker}&b=1&n=50&select=23" TARGET="new">その他{clean_maker}対応パーツはこちら</A><BR><BR><A HREF="https://auctions.yahoo.co.jp/seller/{seller_id}?b=1&is_postage_mode=1&n=50&select=23" TARGET="new">【当店ストアページ】</A>より、お探しの車種や純正品番からも検索いただけます！<BR><BR> <BR>'
                 
@@ -676,10 +707,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 
                 html = re.sub(r"(?i)(?:<\s*br\s*[^>]*>\s*){4}", "<BR><BR>", html)
                 
-                if store_type == "競り3（3号店・送料込み）":
-                    guarantee_url = "https://store.shopping.yahoo.co.jp/solltd3/solpage01.html"
-                else:
-                    guarantee_url = "https://store.shopping.yahoo.co.jp/solltd/solpage01.html"
+                guarantee_url = store_cfg["guarantee_url"]
                 html = html + f"<B>●保証について</B><BR>保証内容はご購入頂いた商品のみとなります。<BR>当社では初期不良、商品保証期間で対応が異なります。<BR><B><A HREF={guarantee_url} TARGET=new>コチラ</A></B>をご一読ください。 <BR> <BR>"
                 
                 html = html.replace('\n', '').replace('\r', '')
@@ -732,7 +760,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 out_row['商品保存先フォルダパス'] = '新規作成中'
                 out_row['配送グループ'] = 1
                 if is_clickpost_row:
-                    if store_type == "競り3（3号店・送料込み）":
+                    if is_shipping_included:
                         out_row['配送グループ'] = 3
                     else:
                         out_row['配送グループ'] = 6

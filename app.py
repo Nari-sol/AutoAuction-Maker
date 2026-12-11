@@ -10,7 +10,7 @@ st.markdown("YahooショッピングのCSVデータから、ヤフオクの一�
 
 store_type = st.radio(
     "出力する店舗（形式）を選択してください：",
-    ["競り1（1号店・送料別）", "競り3（3号店・送料込み）"],
+    ["競り1（1号店・送料別）", "競り3（3号店・送料込み）", "競り4（4号店・送料込み）"],
     horizontal=True
 )
 
@@ -59,7 +59,7 @@ if uploaded_file is not None:
                 result_df, skipped_count = process_csv(df, store_type, image_settings)
                 
                 if skipped_count > 0:
-                    st.warning(f"管理番号の文字数が20文字をオーバーするため、一部の商品（{skipped_count}件）を競り3の出力から除外しました。")
+                    st.warning(f"管理番号の文字数が20文字をオーバーするため、一部の商品（{skipped_count}件）を{store_type}の出力から除外しました。")
                 
                 st.success("変換が完了しました！")
                 st.write("### 変換後のデータ (先頭5件)")
