@@ -158,29 +158,25 @@ def build_base_html(html_template: str, store_type: str, add1: str, is_clickpost
         html = html.replace('BGCOLOR="#FFF4D6"', f'BGCOLOR="{cfg["label_bgcolor"]}"')
 
     add1_lower = add1.lower()
-    is_14day = any(kw in add1_lower for kw in ("14週間", "14日", "１４日", "14day"))
+    add1_for_warranty = re.sub(r'初期不良[^\n<]*?[1１][4４]日間?|[1１][4４]日間?以内', '', add1_lower)
+    is_14day = any(kw in add1_for_warranty for kw in ("14週間", "14日", "１４日", "14day"))
     is_incompatible = is_14day or ("parts010.gif" in add1_lower) or ("supplies" in add1_lower)
 
     prefix = cfg["banner_prefix"]
+    image_dir = cfg["image_dir"]
     banner1 = f"{prefix}{'14day.jpg' if is_14day else '6month.jpg'}"
     banner2 = f"{prefix}{'tekigou2.jpg' if is_incompatible else 'tekigou.jpg'}"
 
     html = html.replace(
         '<CENTER><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/6month.jpg">',
-        f'<CENTER><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/{banner1}">',
+        f'<CENTER><BR><IMG SRC="https://shopping.c.yimg.jp/lib/{image_dir}/{banner1}">',
     )
 
     tekigou_placeholder = '<BR><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/tekigou.jpg">'
-    tekigou_replacement = f'<BR><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/{banner2}">'
+    tekigou_replacement = f'<BR><BR><IMG SRC="https://shopping.c.yimg.jp/lib/{image_dir}/{banner2}">'
     if is_clickpost_row:
         tekigou_replacement += '<BR><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/YO-post.jpg">'
     html = html.replace(tekigou_placeholder, tekigou_replacement)
-
-    if cfg["image_dir"] != "solltd":
-        html = html.replace(
-            'https://shopping.c.yimg.jp/lib/solltd/',
-            f'https://shopping.c.yimg.jp/lib/{cfg["image_dir"]}/',
-        )
 
     match_center = re.search(r"<\s*center\s*>(.*?)<\s*/center\s*>", add1, flags=re.IGNORECASE | re.DOTALL)
     if match_center:
