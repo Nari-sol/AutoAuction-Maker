@@ -111,6 +111,7 @@ STORE_CONFIG = {
         "seller_id": "FJ5NeS99SC8HDJ1PhPKRoqDWW62UG",
         "guarantee_url": "https://store.shopping.yahoo.co.jp/solltd/solpage01.html",
         "banner_prefix": "1-",
+        "image_dir": "solltd",
         "header_bgcolor": "#302833",
         "label_bgcolor": "#FFF4D6",
         "remove_bordercolor": True,
@@ -120,6 +121,7 @@ STORE_CONFIG = {
         "seller_id": "CYWC2j57DBqjcNEscUthj1EQCzRbG",
         "guarantee_url": "https://store.shopping.yahoo.co.jp/solltd3/solpage01.html",
         "banner_prefix": "",
+        "image_dir": "solltd",
         "header_bgcolor": "#B40000",
         "label_bgcolor": "#FFF4D6",
         "remove_bordercolor": False,
@@ -129,6 +131,7 @@ STORE_CONFIG = {
         "seller_id": "dB8iQzJmtyaCDc2KFcm7BTqBCzTX",
         "guarantee_url": "https://store.shopping.yahoo.co.jp/solltd4/solpage01.html",
         "banner_prefix": "4-1-",
+        "image_dir": "solltd4",
         "header_bgcolor": "#024675",
         "label_bgcolor": "#8cb3ce",
         "remove_bordercolor": True,
@@ -172,6 +175,12 @@ def build_base_html(html_template: str, store_type: str, add1: str, is_clickpost
     if is_clickpost_row:
         tekigou_replacement += '<BR><BR><IMG SRC="https://shopping.c.yimg.jp/lib/solltd/YO-post.jpg">'
     html = html.replace(tekigou_placeholder, tekigou_replacement)
+
+    if cfg["image_dir"] != "solltd":
+        html = html.replace(
+            'https://shopping.c.yimg.jp/lib/solltd/',
+            f'https://shopping.c.yimg.jp/lib/{cfg["image_dir"]}/',
+        )
 
     match_center = re.search(r"<\s*center\s*>(.*?)<\s*/center\s*>", add1, flags=re.IGNORECASE | re.DOTALL)
     if match_center:
@@ -269,7 +278,7 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
     result_df['終了時間'] = 0
     result_df['商品発送元の都道府県'] = '千葉県'
     result_df['商品発送元の市区町村'] = '木更津市'
-    result_df['送料負担'] = '落札者'
+    result_df['送料負担'] = '出品者' if is_shipping_included else '落札者'
     result_df['代金先払い、後払い'] = '代金先払い'
     result_df['商品の状態'] = '未使用'
     
