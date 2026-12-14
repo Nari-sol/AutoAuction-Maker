@@ -331,7 +331,6 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                 extracted_lines = []
                 maker_name_ext = ""
                 if target_block_start:
-                    import re
                     end_pattern = re.compile(r'(※|<A\b)', flags=re.IGNORECASE)
                     end_match = end_pattern.search(target_block_start)
                     block_content = target_block_start[:end_match.start()] if end_match else target_block_start
@@ -469,7 +468,6 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                         target_block_start = add1[idx:]
                         
                 if target_block_start:
-                    import re
                     end_pattern = re.compile(r'(※|<A\b)', flags=re.IGNORECASE)
                     end_match = end_pattern.search(target_block_start)
                     block_content = target_block_start[:end_match.start()] if end_match else target_block_start
@@ -490,7 +488,6 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
             
             grouped_for_merge = {}
             for maker, line_str in extracted_lines_all:
-                import re
                 parts = re.split(r'[  ]+', line_str, maxsplit=1)
                 car_name = parts[0]
                 model_name = parts[1] if len(parts) > 1 else ""
@@ -527,7 +524,6 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
             for m in MAKER_LIST:
                 raw_title = raw_title.replace(m, "")
             for _, line_str in elements:
-                import re
                 parts = re.split(r'[  ]+', line_str)
                 for p in parts:
                     raw_title = raw_title.replace(p, "")
@@ -595,8 +591,6 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                         
                 compressed_str = "\n".join(lines_list)
                 
-                import re
-                
                 clean_title_maker = ""
                 if maker is not None and maker != "COMBINED":
                     clean_title_maker = re.sub(r'[ /A-Za-zａ-ｚＡ-Ｚ]+', '', maker).strip()
@@ -637,7 +631,6 @@ def process_csv(df: pd.DataFrame, store_type: str = "競り1（1号店・送料�
                         current_cars = " ".join(car_blocks)
                         mid = f"{current_cars} " if current_cars else ""
                         
-                        import re
                         base_blocks = re.split(r'[  ]+', base_title)
                         while len(base_blocks) > 0:
                             base_blocks.pop()
